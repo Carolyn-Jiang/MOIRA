@@ -29,11 +29,16 @@ def pair_records(spec, pair):
     return records
 
 
-def make_config(spec, pair, output, seed):
+def make_config(spec, pair, output, seed, *, portable=True):
     template = PROJECT_ROOT / "baselines/finmem_fixed_pair/configs/main_fixed_pair.json"
     config = copy.deepcopy(json.loads(template.read_text()))
     symbol, label = "__".join(pair), "/".join(pair)
-    output = Path(output).resolve()
+    if portable:
+        config["path_base"] = "config"
+        output = Path(".")
+    else:
+        # Older run directories used absolute paths in the same fields.
+        output = Path(output).resolve()
     config["chat_config"]["chat_parameters"]["seed"] = seed
     config["chat_config"]["chat_system_message"] = (
         f"You are a financial decision agent evaluating the fixed equity pair {label}. "
@@ -76,8 +81,10 @@ def main(argv=None):
         pair = ("BMRN", "META") if args.study == "main" else spec["pair"]
         config = make_config(spec, pair, args.output_dir, args.seed)
         path = args.output_dir / "config.json"
-        if path.exists() and json.loads(path.read_text()) != config:
-            raise ValueError("FinMem configuration changed; use a new output directory")
+        if path.exists():
+            saved = json.loads(path.read_text())
+            if saved != config and saved != make_config(spec, pair, args.output_dir, args.seed, portable=False):
+                raise ValueError("FinMem configuration changed; use a new output directory")
         write_json(path, config)
         write_json(args.output_dir / "pair_data.json", pair_records(spec, pair))
         write_json(args.output_dir / "protocol.json", {**study_metadata(spec), "pair": list(pair),

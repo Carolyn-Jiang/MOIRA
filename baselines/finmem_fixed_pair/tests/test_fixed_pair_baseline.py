@@ -213,3 +213,31 @@ def test_environment_resumes_actual_step_number(tmp_path):
     env.save_checkpoint(str(tmp_path / "checkpoint"))
     resumed = MarketEnv.load_checkpoint(str(tmp_path / "checkpoint"))
     assert resumed.step().cur_step == 2
+
+def test_cli_uses_config_folder_for_portable_runs_only(tmp_path, monkeypatch):
+    import json
+    from typer.testing import CliRunner
+    import run as cli
+
+    folder = tmp_path / "relocated-run"
+    folder.mkdir()
+    path = folder / "config.json"
+    config = json.loads((BASELINE_ROOT / "configs/main_fixed_pair.json").read_text())
+    config["env_config"]["env_data_path"] = {"PAIR": "pair_data.json"}
+    config["meta_config"]["result_save_path"] = "result"
+    monkeypatch.chdir(tmp_path)
+    observed = []
+    def evaluate(**kwargs):
+        observed.append((Path(kwargs["data_path"]).resolve(), Path(kwargs["result_path"]).resolve()))
+    monkeypatch.setattr(cli, "output_metrics_summary", evaluate)
+    for use_config_folder in [True, False]:
+        if use_config_folder:
+            config["path_base"] = "config"
+        else:
+            config.pop("path_base")
+        path.write_text(json.dumps(config))
+        result = CliRunner().invoke(cli.app, ["eval", "--config-path", str(path)])
+        assert result.exit_code == 0, result.exception
+        base = folder if use_config_folder else tmp_path
+        assert observed[-1] == (base / "pair_data.json", base / "result")
+        assert Path.cwd() == tmp_path

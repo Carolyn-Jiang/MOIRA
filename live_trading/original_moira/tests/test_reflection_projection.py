@@ -83,10 +83,10 @@ class ReflectionProjectionTests(unittest.TestCase):
         r=self.direction()
         with self.assertRaises(ValueError):render_direction_reflection(r,decision={'action':{'stock1':'AAA','stock2':'CCC','action':'LS'}})
         with self.assertRaises(ValueError):render_direction_reflection(r,decision={'action':{'stock1':'AAA','stock2':'BBB','action':'SL'}})
-    def test_loo_metadata_does_not_add_or_change_reflections(self):
+    def test_unrelated_metadata_does_not_change_reflections(self):
         u=self.unit();expected=render_unit_reflection(u)
         for i in range(5):
-            u['loo_attributions']=[{'removed_unit':'PRIVATE-'+str(i),'label':'harmful','raw_news':'UNTRUSTED'}]
+            u['annotations']=[{'identity':'PRIVATE-'+str(i),'raw_news':'UNTRUSTED'}]
             self.assertEqual(render_unit_reflection(u),expected)
         self.assertIsInstance(expected,str)
     def test_future_protocol_roundtrip_preserves_complete_recorded_regime(self):

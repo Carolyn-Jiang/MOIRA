@@ -46,6 +46,5 @@
     "utils/statarb.py": "7f577c8262dd3e308c44d46f217b9a029ba5a2276395076dea3bc44bc10fc235",
     "utils/viz.py": "a9282b450a203c320734c26e3006fadf5cdd943fcbcaa6bd354f3372b58cb9b7"
   },
-  "repository": "https://github.com/Carolyn-Jiang/pair-trading-fix.git",
   "schema": "moira.live-testing.native-framework-lock/1"
 }

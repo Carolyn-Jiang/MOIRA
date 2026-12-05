@@ -1,159 +1,71 @@
-# Moira live-trading source
+# MOIRA live-trading source
 
-**Dashboard:** [MOIRA Live Testing](https://carolyn-jiang.github.io/MOIRA-Live-testing/)
-
-| Directory | Exported agent |
-|---|---|
-| [original_moira](original_moira/) | Original Moira: the latest three finalized counterfactual experiences. |
-| [moira_2_0](moira_2_0/) | Moira 2.0: three independent R/V/I-ranked experience settings, Top K = 1, 3 and 5. |
-
-These are versioned exports of the agent, counterfactual feedback, memory,
-training and belief-review kernels used by the live experiment. Each directory
-contains its own `live_testing` source package, source hashes, portable guarded
-transport and offline tests. The duplication keeps the two exports isolated.
-The original entry point rejects a ranking checkpoint; the 2.0 entry point
-requires the quarterly ranking protocol. The shared compatibility code does
-not select a legacy ranking policy for an active 2.0 model.
-
-The [repository README](../README.md#live-trading) specifies the deployed
-execution, maintenance and ranking rules. The [production coordinator](https://github.com/Carolyn-Jiang/MOIRA-Live-testing)
-owns collection, private Hugging Face publication, the six-model book, weekly
-four-model atomic installation, context refresh and website publication. This
-export does not start a second service, modify that deployment, or bundle its
-private inputs, learned checkpoints, operating summaries or accepted actions.
+The [live agent](original_moira/) uses the three most recent finalized counterfactual experiences to guide its direction decisions at intraday releases. The [live protocol](../README.md#live-trading) describes the execution schedule, pair reviews and weekly training. This directory provides the agent, training and belief-review code, an inference gateway and offline tests. The caller supplies market observations, local runtime storage and a ready checkpoint.
 
 ## Installation and offline checks
 
-Use Python 3.11 or newer. From this repository's root, select **one** directory
-for each fresh process:
+Use Python 3.11 or newer. Run these commands from the repository root:
 
 ```bash
 python3.11 -m venv .venv-live
 source .venv-live/bin/activate
 python -m pip install -r live_trading/original_moira/requirements.txt
-
-# The same dependencies apply to moira_2_0.
 python -B live_trading/original_moira/check.py --sources-only
-python -B live_trading/moira_2_0/check.py --sources-only
 ```
 
-The adapters use the exact native framework commit
-`c856a3cf5102284d8e84cffdc72d527356b1e9be` from
-[`Carolyn-Jiang/pair-trading-fix`](https://github.com/Carolyn-Jiang/pair-trading-fix/tree/c856a3cf5102284d8e84cffdc72d527356b1e9be).
-It is intentionally separate from the paper experiment's current `llm` and
-`utils` implementation in this repository. `native-framework.lock.json` checks
-the clean checkout's commit and file hashes before loading any native agent.
+The source-only check verifies the package against its local file manifest. To run the agent or its native integration tests, supply a clean checkout of the native framework specified in `native-framework.lock.json`. The adapter checks the pinned revision and file hashes before importing the native classes. The paper experiment and the live adapter use separate implementations of `llm`, `utils` and `strategies`. Start a fresh Python process when switching between them.
 
-If that checkout already exists, checks need no network or credentials:
+For a checkout you already have, set `MOIRA_NATIVE_ROOT` to its location, then run:
 
 ```bash
-export PAIR_TRADING_FIX_ROOT=/absolute/path/to/the/clean/pinned/checkout
 python -B live_trading/original_moira/check.py
-python -B live_trading/moira_2_0/check.py
 ```
 
-Alternatively, explicitly download the dependency into each directory's ignored
-`frameworks/` folder. These commands access GitHub; they do **not** fetch market
-inputs, train a model or invoke a model API. Existing directories are verified,
-never reset:
+Alternatively, set `NATIVE_REPOSITORY` to the Git URL of a mirror containing the pinned revision, then run:
 
 ```bash
-python -B live_trading/original_moira/prepare_native.py
-python -B live_trading/moira_2_0/prepare_native.py
+python -B live_trading/original_moira/prepare_native.py --repository "$NATIVE_REPOSITORY"
 ```
 
-Use fresh Python processes when moving between the paper implementation and an
-export, or between different native checkouts. `api.check_native()` checks the
-origins of loaded `llm`, `utils` and `strategies` modules and rejects a cached
-module from a different checkout rather than silently mixing implementations.
+This command prepares and verifies the native checkout in the package's ignored `frameworks/native` directory. Use `--destination` to choose another location. Preparing the dependency and running offline checks do not require market data or a model API key.
 
 ## Agent and training API
 
-Import from `live_trading.original_moira.api` or
-`live_trading.moira_2_0.api`:
+Import from `live_trading.original_moira.api`. The model ID is `moira`.
 
 | Function | Purpose |
 |---|---|
-| `verify_sources()` | Check the source and export-adapter hashes; no native checkout required. |
-| `check_native()` | Also verify the native pin and actual imported class locations. |
-| `create_gateway(key, private_root)` | Construct the explicit budgeted transport; construction makes no request. |
-| `initialize(...)` | Initialize this variant from a genuine ready checkpoint and causal input bundle. |
-| `decide(...)` | Use a published observation within its actual 25-minute live node window. |
-| `apply_feedback(...)` | Apply one matured result from the canonical delayed entry/exit grid. |
-| `review_and_train(...)` | Review actual failed cases before isolated training, at most eight cycles; produce artifacts without installing them. |
+| `verify_sources()` | Verify the source and adapter file hashes. |
+| `check_native()` | Verify the native framework and the locations from which its classes were loaded. |
+| `create_gateway(key, private_root)` | Set up the budgeted transport for model calls. |
+| `initialize(...)` | Initialize the model from a ready checkpoint and input bundle. |
+| `decide(...)` | Use a published observation within its actual 25-minute live decision window. |
+| `apply_feedback(...)` | Apply a settled result using the scheduled entry and exit prices. |
+| `review_and_train(...)` | Review failed cases, then train in isolation for up to eight cycles and return the resulting artifacts. |
 
-Model IDs are `moira` in the original export and `moira2-top1`, `moira2-top3`,
-`moira2-top5` in the ranking export. Always supply the intended ID explicitly
-when operating a 2.0 setting; use separate model directories, banks and
-checkpoints. A checkpoint's prompt hash, model and memory protocol must match.
-A seeded 2.0 bank also needs its real training completion time and checkpoint
-hash; constructing a bank is not evidence that training completed.
+The caller supplies these inputs:
 
-The API requires real, privately supplied artifacts:
+- **Checkpoint.** A ready `gpt-4.1-mini` native checkpoint with its frozen prompt hash and pair memory.
+- **Bundle.** Five verified pair candidates and the reference price history available at selection. Training also requires frozen observations and the corresponding execution intervals on the live schedule.
+- **Observation.** A published release with its `round_id`, timezone-aware `timestamp`, prices for all ten tickers and per-ticker news. Retain publication times, article summaries and coverage limits.
+- **Operating context.** A dated `company-context.json` in the gateway's private root, including source evidence and generation time. The agent reads the entries for the companies in its pair.
+- **Feedback.** The accepted action, original `release_at`, immutable entry and exit prices and timestamps, and evidence that settlement has occurred. An outcome remains unresolved until that evidence is available.
+- **Weekly training data.** The preceding New York calendar week's observations and outcomes available by the actual Monday or holiday-shifted Tuesday 08:00 cutoff. `weekly_dataset.WeeklyDataset` validates these bounds. Belief review also reads the live state, accepted decisions and their original request and source-projection records.
 
-- **Checkpoint:** a ready `gpt-4.1-mini` native checkpoint with its frozen prompt
-  hash and pair memory; a 2.0 checkpoint must carry the matching memory protocol.
-- **Bundle:** the five verified statistical candidates, causal reference price
-  history and, for training, the frozen observation/interval data required by the
-  native training adapter. Do not replace these with the paper experiment's
-  differently aligned data.
-- **Observation:** `round_id`, timezone-aware `timestamp`, complete ten-ticker
-  `prices`, and per-ticker `news` lists from a genuinely published release.
-  Publication timestamps, article summaries and coverage limits are retained.
-- **Operating context:** a dated `company-context.json` under the gateway's
-  private root, with actual source evidence and generation time. Pair-specific
-  model views are derived from this full private record.
-- **Feedback:** the accepted `action`, original `release_at`, immutable
-  `entry_at`/`exit_at` prices and truthful settlement/availability evidence.
-  Missing or unexited outcomes cannot be converted into Flat.
-- **Weekly training dataset:** the preceding New York calendar week's actual
-  observations and only the immutable outcomes available at the Monday or
-  holiday-shifted Tuesday 08:00 cutoff. `weekly_dataset.WeeklyDataset` validates
-  this contract. Belief review also requires the actual live state, accepted
-  decisions and original request/source-projection audit records.
+Store private runtime files outside the source checkout. The gateway and agent use `private_root/models/moira` to associate state with the records needed for weekly reviews. Supply the API key explicitly to `create_gateway`. A driver publishes each observation, freezes valuations, applies matured feedback and requests a decision at the permitted time. Scheduling, installing validated checkpoints and refreshing the weekly operating context are separate deployment steps.
 
-Live model state uses `private_root/models/<model_id>` so source audits and weekly reviews stay connected. Runtime files and API credentials belong **outside this source checkout**.
-Pass a key explicitly or read it from your own environment; imports and checks
-never read a key automatically. The portable API does not publish observations,
-fetch prices, install trained checkpoints or schedule jobs. A driver must
-publish first, freeze valuations, apply genuinely matured feedback, then make
-the next permitted decision. The production coordinator additionally requires
-all four reviewed training results before an atomic live installation and
-subsequent weekly context replacement.
-
-Calling `decide`, feedback requiring embeddings/LOO, or training can incur real
-API usage. Offline checks and the tests below inject synthetic transports and
-make no model requests. The original shared budget implementation is retained;
-all calls, including training, monitoring and attribution, must use it.
+Agent decisions, feedback and training can incur model API charges through the budgeted gateway. Offline checks and tests use synthetic inputs and transports.
 
 ## Offline tests
 
-Set `PAIR_TRADING_FIX_ROOT` to the clean pinned checkout first. Run each export
-in a separate process from the repository root:
+After configuring the native checkout, run:
 
 ```bash
 python -B -m unittest discover -s live_trading/original_moira/tests -t .
-python -B -m unittest discover -s live_trading/moira_2_0/tests -t .
 ```
 
-Tests use synthetic decisions, prices, news and model responses. They check
-causal feedback, delayed execution, 15:30 switch restrictions, one finalized
-experience per step, source projection, normalized quarterly ranking, cited
-memory attribution, training acceptance and the transport's real-request
-contract. No private deployment state or API key is needed.
+The tests cover causal feedback, delayed execution, pair replacement after a 15:30 release, counterfactual memory, prompt projection, training acceptance and the transport contract.
 
-## Provenance and licensing
+## Files and licensing
 
-Each directory's `source_manifest.json` records its deployment repository,
-commit, source paths and SHA-256 values. The `live_testing` source files are
-copied byte-for-byte. `api.py`, `transport.py`, `check.py` and
-`prepare_native.py` are export adapters: they provide portable entry points,
-fresh-process source checks and the original strict output guards without the
-production-only recovery scripts. Copied tests have relative imports adjusted
-for this repository; their historical fixture contains only synthetic test
-support extracted from the causal dataset validator.
-
-No new repository-wide license is introduced by this export. Upstream notices
-remain applicable. In particular, the native dependency's FinMem MIT notice
-applies to that FinMem subdirectory, not to all Moira code. The optional native
-checkout retains its original notices.
+`source_manifest.json` lists file hashes for the live source and its adapters. The native framework has its own lock file. Upstream license notices remain applicable, including the [FinMem MIT notice](../baselines/finmem_fixed_pair/LICENSE) for the FinMem subdirectory.

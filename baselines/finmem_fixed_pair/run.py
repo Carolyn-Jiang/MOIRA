@@ -7,6 +7,7 @@ warnings.filterwarnings("ignore")
 
 import os
 import sys
+from contextlib import chdir, nullcontext
 from pathlib import Path
 from typing import Dict
 
@@ -36,14 +37,24 @@ def load_config(path: str) -> Dict:
         return orjson.loads(f.read())
 
 
-@app.command(name="warmup")
-def warmup_up_func(
-    config_path: str = typer.Option(
-        os.path.join(os.path.dirname(__file__), "configs", "main_fixed_pair.json"), "--config-path", "-c"
-    ),
-):
-    # load config
-    config = load_config(path=config_path)
+def configured_command(name):
+    """Run generated configurations with paths relative to the config file."""
+    def register(run):
+        @app.command(name=name)
+        def invoke(config_path: str = typer.Option(
+            str(Path(__file__).with_name("configs") / "main_fixed_pair.json"), "--config-path", "-c"
+        )):
+            source = Path(config_path)
+            config = load_config(config_path)
+            directory = chdir(source.parent) if config.get("path_base") == "config" else nullcontext()
+            with directory:
+                return run(config, source.name)
+        return invoke
+    return register
+
+
+@configured_command("warmup")
+def warmup_up_func(config, config_name):
 
     # ensure path
     ensure_path(save_path=config["meta_config"]["warmup_checkpoint_save_path"])
@@ -68,7 +79,7 @@ def warmup_up_func(
 
     # log
     logger.info("SYS-Warmup function started")
-    logger.info(f"CONFIG-Config path: {config_path}")
+    logger.info(f"CONFIG-Config file: {config_name}")
     logger.info(f"CONFIG-Config: {config}")
 
     # init agent
@@ -151,14 +162,8 @@ def warmup_up_func(
     )
 
 
-@app.command(name="warmup-checkpoint")
-def warmup_checkpoint_func(
-    config_path: str = typer.Option(
-        os.path.join(os.path.dirname(__file__), "configs", "main_fixed_pair.json"), "--config-path", "-c"
-    ),
-):
-    # load config
-    config = load_config(path=config_path)
+@configured_command("warmup-checkpoint")
+def warmup_checkpoint_func(config, config_name):
 
     # logger
     logger.remove(0)
@@ -178,7 +183,7 @@ def warmup_checkpoint_func(
 
     # log
     logger.info("SYS-Warmup checkpoint function started")
-    logger.info(f"CONFIG-Config path: {config_path}")
+    logger.info(f"CONFIG-Config file: {config_name}")
     logger.info(f"CONFIG-Config: {config}")
 
     # load env and agent
@@ -255,14 +260,8 @@ def warmup_checkpoint_func(
     )
 
 
-@app.command(name="test")
-def test_func(
-    config_path: str = typer.Option(
-        os.path.join(os.path.dirname(__file__), "configs", "main_fixed_pair.json"), "--config-path", "-c"
-    ),
-):
-    # load config
-    config = load_config(path=config_path)
+@configured_command("test")
+def test_func(config, config_name):
 
     # logger
     logger.remove(0)
@@ -282,7 +281,7 @@ def test_func(
 
     # log
     logger.info("SYS-test function started")
-    logger.info(f"CONFIG-Config path: {config_path}")
+    logger.info(f"CONFIG-Config file: {config_name}")
     logger.info(f"CONFIG-Config: {config}")
 
     # load env and agent
@@ -366,14 +365,8 @@ def test_func(
     )
 
 
-@app.command(name="test-checkpoint")
-def test_checkpoint_func(
-    config_path: str = typer.Option(
-        os.path.join(os.path.dirname(__file__), "configs", "main_fixed_pair.json"), "--config-path", "-c"
-    ),
-):
-    # load config
-    config = load_config(path=config_path)
+@configured_command("test-checkpoint")
+def test_checkpoint_func(config, config_name):
 
     # logger
     logger.remove(0)
@@ -401,7 +394,7 @@ def test_checkpoint_func(
     )
 
     logger.info("SYS-test checkpoint function started")
-    logger.info(f"CONFIG-Config path: {config_path}")
+    logger.info(f"CONFIG-Config file: {config_name}")
     logger.info(f"CONFIG-Config: {config}")
 
     # env + agent loop
@@ -470,14 +463,8 @@ def test_checkpoint_func(
         path=os.path.join(config["meta_config"]["result_save_path"], "agent")
     )
 
-@app.command(name="eval")
-def eval_func(
-    config_path: str = typer.Option(
-        os.path.join(os.path.dirname(__file__), "configs", "main_fixed_pair.json"), "--config-path", "-c"
-    ),
-):
-    # load config
-    config = load_config(path=config_path)
+@configured_command("eval")
+def eval_func(config, _config_name):
     output_metrics_summary(
         start_date=config["env_config"]["test_start_time"],
         end_date=config["env_config"]["test_end_time"],

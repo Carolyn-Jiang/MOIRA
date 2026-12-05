@@ -20,7 +20,7 @@ from .calendar import DEFAULT_CALENDAR, aware, week_bounds, is_weekly_training_t
 from .memory import Namespace
 from .moira_native import NativeTrainingAdapter
 from .native_source import native_root
-from .registry import TICKERS, TOP_K
+from .registry import TICKERS
 from .storage import digest, locked, now, read_json, write_private
 from .training import WeeklyDataset, objective, simulate_episode
 
@@ -29,13 +29,9 @@ EPS = 1e-12
 
 
 def _adapter_route(checkpoint,model_id):
-    protocol=checkpoint.get('memory_policy_protocol')
-    if protocol is None:return 'legacy-native/1',NativeTrainingAdapter
-    from .memory_v2 import PROTOCOL_VERSION
-    if protocol!=PROTOCOL_VERSION or model_id not in TOP_K:
-        raise ValueError('Belief validation cannot mix an unknown or non-variant memory protocol')
-    from .moira_v2_native import NativeTrainingAdapter as V2Adapter
-    return protocol,V2Adapter
+    if model_id != 'moira' or checkpoint.get('memory_policy_protocol') is not None:
+        raise ValueError('A checkpoint for the original Moira memory protocol is required')
+    return 'legacy-native/1', NativeTrainingAdapter
 
 
 def _native_tools():
@@ -332,14 +328,14 @@ def _episode(dataset,checkpoint,bundle,directory,gateway,model_id,review_id,labe
 
 
 def review_weekly_beliefs(dataset,prepared,bundle,directory,gateway,model_id,*,live_state,live_decisions):
-    if model_id not in ('moira',*TOP_K):raise ValueError('A registered Moira version is required')
+    if model_id != 'moira':raise ValueError('A registered Moira version is required')
     if (prepared.get('status')!='ready' or prepared.get('model')!='gpt-4.1-mini'
             or prepared.get('model_id',model_id)!=model_id or live_state.get('model_id',model_id)!=model_id
             or live_state.get('scope','live')!='live'):
         raise ValueError('Belief review cannot mix unready or different model/version checkpoints')
     protocol,_=_adapter_route(prepared,model_id)
     if live_state.get('memory_policy_protocol')!=prepared.get('memory_policy_protocol'):
-        raise ValueError('Belief review cannot mix active legacy and v2 model memory')
+        raise ValueError('Belief review requires matching memory protocols')
     directory=Path(directory).resolve();repo=Path(__file__).resolve().parents[1]
     if directory==repo or repo in directory.parents:raise ValueError('Belief review and actual decision evidence must remain private')
     with locked(directory/'review.lock',nonblocking=True):

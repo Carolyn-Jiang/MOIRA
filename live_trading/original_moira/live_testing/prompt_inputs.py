@@ -1,7 +1,7 @@
 """Compact model views with complete, immutable local source projections.
 
 This adapter changes future wire inputs only. It never edits an observation,
-checkpoint, retrieved unit, exact saved request, or counterfactual LOO request.
+checkpoint, finalized action record, or previously saved request.
 """
 from __future__ import annotations
 
@@ -33,8 +33,6 @@ def project_payload(payload, observation, *, gateway, directory, task_type=None,
     projected = compact_payload_news(original)
     if 'native_prompt' in original:
         projected['native_prompt'] = compact_native_prompt(original['native_prompt'])
-    # R/V/I clocks, scores and update parameters remain in the actual retrieval
-    # audit. The model receives the selected full experiences and their IDs.
     projected.pop('memory_policy', None)
     company_document = None
     if not reflection:

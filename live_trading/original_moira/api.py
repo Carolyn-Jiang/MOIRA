@@ -1,7 +1,7 @@
-"""Portable entry points around the unchanged live-agent source snapshot.
+"""Portable entry points for the original live agent.
 
 No import starts collection, training, inference, or a scheduler. Callers supply
-their own private, verified inputs and use a fresh process per variant.
+their own private, verified inputs and use a fresh process for the live agent.
 """
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ import hashlib
 import importlib
 import inspect
 import json
-import os
 from pathlib import Path
 import sys
 
@@ -44,7 +43,7 @@ def verify_sources():
         if not path.is_relative_to(ROOT) or path.is_symlink() or file_hash(path) != expected:
             raise RuntimeError('An export adapter differs from its recorded version')
         checked += 1
-    return {'source_commit':manifest['source_commit'], 'verified_files':checked}
+    return {'source_manifest_sha256':file_hash(ROOT/'source_manifest.json'), 'verified_files':checked}
 
 
 def _check_loaded_namespaces(framework):
@@ -61,7 +60,7 @@ def _check_loaded_namespaces(framework):
 def check_native():
     """Reject a cached paper-experiment import instead of silently mixing code."""
     proof = verify_sources()
-    framework = Path(os.environ.get('PAIR_TRADING_FIX_ROOT', str(ROOT/'frameworks/pair-trading-fix'))).resolve()
+    framework = native_source.configured_native_root()
     _check_loaded_namespaces(framework)
     native_source.verify_native_root(framework)
     types = agent.native_types()
@@ -116,12 +115,8 @@ def initialize(prepared, bundle, directory, gateway, *, model_id='moira', traini
     native = _route(model_id); _checkpoint(prepared, model_id)
     target = _model_directory(directory, gateway, model_id)
     scoped = gateway.scoped(model_id, 'inference', 'initialize')
-    if MEMORY_PROTOCOL is None:
-        return native.initialize(prepared, bundle, target, training_memory or (), scoped,
-            model_id=model_id, scope='live')
-    return native.initialize(prepared, bundle, target, training_bank=training_memory,
-        gateway=scoped, model_id=model_id, scope='live',
-        training_completed_at=training_completed_at, checkpoint_sha256=checkpoint_sha256)
+    return native.initialize(prepared, bundle, target, training_memory or (), scoped,
+        model_id=model_id, scope='live')
 
 
 def decide(observation, bundle, directory, gateway, *, model_id='moira'):
@@ -143,18 +138,12 @@ def apply_feedback(record, bundle, directory, gateway, *, model_id='moira'):
             or set(record['entry_prices']) != set(TICKERS) or set(record['exit_prices']) != set(TICKERS)):
         raise ValueError('Complete immutable valuations on the canonical next-two-node grid are required')
     scoped = gateway.scoped(model_id, 'inference', 'feedback:'+record['release_at'])
-    if MEMORY_PROTOCOL is None:
-        return native.apply_feedback(record, target, bundle, scoped, model_id)
-    return native.apply_feedback(record, target, bundle, scoped, model_id, source_cutoff=window.exit_at)
+    return native.apply_feedback(record, target, bundle, scoped, model_id)
 
 
 def review_and_train(dataset, prepared, bundle, directory, gateway, *, live_state,
                      live_decisions, model_id='moira', max_cycles=8):
-    """Produce isolated reviewed training artifacts; never install a live model.
-
-    The production coordinator separately requires all four versions to pass
-    before an atomic installation and subsequent operating-context refresh.
-    """
+    """Produce reviewed training artifacts for a separate deployment step."""
     if type(max_cycles) is not int or not 1 <= max_cycles <= 8:
         raise ValueError('Each training invocation permits at most eight cycles')
     native = _route(model_id); _checkpoint(prepared, model_id)

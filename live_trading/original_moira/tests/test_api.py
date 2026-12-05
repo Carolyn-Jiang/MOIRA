@@ -27,7 +27,7 @@ class ExportAPITests(unittest.TestCase):
 
     def test_actual_source_and_export_adapter_hashes_are_verified(self):
         result=api.verify_sources()
-        self.assertEqual(len(result['source_commit']),40)
+        self.assertEqual(len(result['source_manifest_sha256']),64)
         self.assertGreater(result['verified_files'],15)
 
     def test_foreign_cached_paper_namespace_is_rejected_before_native_import(self):

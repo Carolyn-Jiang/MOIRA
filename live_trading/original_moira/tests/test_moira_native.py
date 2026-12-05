@@ -4,7 +4,6 @@ from dataclasses import fields
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
-import os
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -33,8 +32,6 @@ class Gateway:
 class NativeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        external = Path(__file__).resolve().parents[2]/'pair-trading-fix'
-        if not os.environ.get('PAIR_TRADING_FIX_ROOT') and external.exists(): os.environ['PAIR_TRADING_FIX_ROOT'] = str(external)
         try: cls.n = m.native_types()
         except RuntimeError as error: raise unittest.SkipTest(str(error))
 
@@ -62,7 +59,7 @@ class NativeTests(unittest.TestCase):
         history = {(datetime(2026, 10, 1, 16, tzinfo=m.NY)+timedelta(days=i)).isoformat():
             {'price': {t: p+(i*.05 if j%2 else i*.1) for j, (t, p) in enumerate(prices.items())}}
             for i in range(20)}
-        self.bundle = {'candidates': candidates, 'history': history, 'embedding_dimension': 2, 'embedding_id': 'synthetic-vector'}
+        self.bundle = {'candidates': candidates, 'history': history}
 
     def observation(self, hour=9):
         at = datetime(2026, 11, 2, hour, 30, tzinfo=m.NY)
@@ -96,21 +93,20 @@ class NativeTests(unittest.TestCase):
         self.assertNotEqual({second['stock1'], second['stock2']}, {third['stock1'], third['stock2']})
         self.assertFalse(read_json(directory/'live-state.json')['pending_break'])
 
-    def test_ranked_whole_memory_replaces_recent3_and_completed_feedback_persists(self):
+    def test_last_three_finalized_direction_records_and_completed_feedback_persist(self):
         units = []
         for i in range(4):
             exited = datetime(2026, 10, 23, 12+i, tzinfo=m.NY)
             units.append(MemoryUnit(str(i), 'historical-'+str(i), 'NVDA', 'GOOG', 'LS', exited-timedelta(hours=2),
                 exited-timedelta(hours=1), exited, exited, .01, {'LS': .01, 'SL': -.01, 'F': 0.},
                 'One complete synthetic historical counterfactual reflection.', ('NVDA', 'GOOG'), {'source': 'prior historical episode'}))
-        directory = self.initialize('moira2-top3', units); obs = self.observation()
-        action = m.decide(obs, 'moira2-top3', directory, self.bundle, self.gateway, asof=datetime(2026, 11, 2, 15, tzinfo=timezone.utc), replay=True)
+        directory = self.initialize('moira', units); obs = self.observation()
+        action = m.decide(obs, 'moira', directory, self.bundle, self.gateway, asof=datetime(2026, 11, 2, 15, tzinfo=timezone.utc), replay=True)
         payload = next(value for task, value in self.gateway.calls if task=='daily_direction')
-        self.assertNotIn('past_3_days_direction_memory', payload)
-        self.assertEqual(len(payload['ranked_counterfactual_reflections']), 3)
-        self.assertTrue(all(set(v)=={'unit_id','reflection'} for v in payload['ranked_counterfactual_reflections']))
+        self.assertEqual(len(payload['past_3_days_direction_memory']), 3)
+        self.assertTrue(all(set(v)=={'unit_id','reflection'} for v in payload['past_3_days_direction_memory']))
         self.assertTrue(all('LS +1%' in v['reflection'] and 'SL -1%' in v['reflection'] and 'F +0%' in v['reflection']
-            for v in payload['ranked_counterfactual_reflections']))
+            for v in payload['past_3_days_direction_memory']))
         entry = {t: 100. for t in m.TICKERS}; exit_prices = {**entry, 'NVDA': 102.}
         record = {'release_at': obs['timestamp'], 'entry_at': '2026-11-02T10:30:00-05:00',
             'exit_at': '2026-11-02T11:30:00-05:00', 'settled_at': '2026-11-02T11:31:00-05:00',
@@ -119,10 +115,10 @@ class NativeTests(unittest.TestCase):
         class Later(datetime):
             @classmethod
             def now(cls, tz=None): return datetime(2026,11,2,18,tzinfo=timezone.utc)
-        with patch.object(m, 'datetime', Later): m.apply_feedback(record, directory, self.bundle, self.gateway, 'moira2-top3')
+        with patch.object(m, 'datetime', Later): m.apply_feedback(record, directory, self.bundle, self.gateway, 'moira')
         state = read_json(directory/'live-state.json')
-        self.assertEqual(len(state['memory_bank']['units']), 5)
-        self.assertEqual(len(state['memory_bank']['feedback']), 1)
+        self.assertEqual(len(state['direction_memory']), 5)
+        self.assertEqual(len(state['feedback']), 1)
 
     def test_model_failure_is_not_flat_and_does_not_repeat_paid_attempt(self):
         directory = self.initialize(); self.gateway.bad = True; obs = self.observation()
@@ -176,7 +172,7 @@ class NativeTests(unittest.TestCase):
         self.assertEqual(factory.call_count,1); self.assertEqual(closed,[True])
         self.assertTrue(all(r['store'] is False and r['service_tier']=='default' and r['model']==m.MODEL for r in requests))
 
-    def test_explicit_pre_live_historical_training_uses_native_ranked_memory_inside_episode(self):
+    def test_historical_training_only_uses_settled_records_at_each_decision(self):
         from .historical_fixture import HistoricalDataset
         from ..live_testing.training import Observation, Execution, train_native
         times=[datetime(2026,10,19,h,30,tzinfo=m.NY) for h in (9,10,11,12,14,15)]
@@ -187,18 +183,21 @@ class NativeTests(unittest.TestCase):
             release_nodes=times[:4],valuation_nodes=times[4:],window_start=times[0],window_end=times[-1])
         prepared=copy.deepcopy(self.prepared);prepared['prompt_memory']=self.n.DirectionPromptMemory(
             base_prompt=self.prepared['prompt_memory']['active_prompt'],symbols=m.TICKERS).to_dict()
-        adapter=m.NativeTrainingAdapter(dataset=dataset,bundle=self.bundle,directory=self.root/'initial',gateway=self.gateway,model_id='moira2-top1')
-        result=train_native(adapter,dataset,prepared,version='moira2-top1',run_id='historical',max_cycles=1)
+        adapter=m.NativeTrainingAdapter(dataset=dataset,bundle=self.bundle,directory=self.root/'initial',gateway=self.gateway,model_id='moira')
+        result=train_native(adapter,dataset,prepared,version='moira',run_id='historical',max_cycles=1)
         self.assertEqual(result['matured_label_count'],4);self.assertEqual(len(result['pending_action_ids']),0)
         self.assertTrue(all('company_operations_context' not in payload for _,payload in self.gateway.calls))
         directions=[p for task,p in self.gateway.calls if task=='daily_direction']
-        self.assertTrue(all('ranked_counterfactual_reflections' in p for p in directions))
-        self.assertEqual([len(p['ranked_counterfactual_reflections']) for p in directions[:4]],[0,0,1,1])
+        self.assertTrue(all('past_3_days_direction_memory' in p for p in directions))
+        self.assertEqual([len(p['past_3_days_direction_memory']) for p in directions[:4]],[0,0,1,2])
         state=read_json(adapter.last_policy.directory/'live-state.json')
-        units={row['unit']['unit_id']:row['unit'] for row in state['memory_bank']['units']}
-        self.assertTrue(all(m.aware(units[u['unit_id']]['exit_at'])<=m.aware(p['current_observation']['timestamp'])
-            for p in directions for u in p['ranked_counterfactual_reflections']))
-        self.assertEqual(len(state['memory_bank']['units']),4)
+        self.assertEqual(len(state['feedback']), 4)
+        exits = {record['release_at']: record['exit_at'] for record in state['feedback'].values()}
+        for payload in directions[:4]:
+            for record in payload['past_3_days_direction_memory']:
+                release = record['unit_id'].removeprefix('action:')
+                self.assertLessEqual(m.aware(exits[release]),
+                                     m.aware(payload['current_observation']['timestamp']))
 
 
 if __name__ == '__main__': unittest.main()

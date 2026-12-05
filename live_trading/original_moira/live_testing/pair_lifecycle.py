@@ -7,9 +7,9 @@ No prices, file operations, model calls, clocks, or repairs occur in this module
 from collections.abc import Mapping
 
 from .calendar import DEFAULT_CALENDAR,aware
-from .registry import TOP_K,TICKERS
+from .registry import TICKERS
 
-MOIRA_MODELS=('moira',*TOP_K)
+MOIRA_MODELS=('moira',)
 
 
 class PairLifecycleViolation(ValueError):pass

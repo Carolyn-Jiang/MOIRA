@@ -33,12 +33,23 @@ def verify_native_root(path,*,lock_path=None):
                 or not re.fullmatch(r'[a-f0-9]{64}',expected) or not target.is_file()
                 or hashlib.sha256(target.read_bytes()).hexdigest()!=expected):
             raise RuntimeError('A pinned native source/configuration file changed')
-    return {'status':'verified','repository':lock['repository'],'commit':actual,
+    return {'status':'verified','repository':'native','commit':actual,
         'verified_files':len(lock['files_sha256'])}
 
+def configured_native_root():
+    """Prefer explicit configuration, then a local checkout within the export."""
+    supplied = os.environ.get('MOIRA_NATIVE_ROOT') or os.environ.get('PAIR_TRADING_FIX_ROOT')
+    if supplied:
+        return Path(supplied).expanduser().resolve()
+    frameworks = Path(__file__).resolve().parents[1] / 'frameworks'
+    default = frameworks / 'native'
+    legacy = frameworks / 'pair-trading-fix'
+    return legacy if not default.exists() and legacy.is_dir() else default
+
 def native_root():
-    path=Path(os.environ.get('PAIR_TRADING_FIX_ROOT',str(Path(__file__).resolve().parents[1]/'frameworks/pair-trading-fix'))).resolve()
-    if not (path/'llm/policy_agent.py').exists(): raise RuntimeError('Initialize the pinned native framework submodule or PAIR_TRADING_FIX_ROOT')
+    path = configured_native_root()
+    if not (path/'llm/policy_agent.py').exists():
+        raise RuntimeError('Prepare the pinned native framework or set MOIRA_NATIVE_ROOT')
     verify_native_root(path)
     if str(path) not in sys.path: sys.path.insert(0,str(path))
     return path

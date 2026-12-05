@@ -8,7 +8,7 @@ from ..live_testing.calendar import ExperimentCalendar,NY,month_bounds
 from ..live_testing.accounting import (new_book,record_decision,record_valuation,settle_due,
     matured_feedback,risk_metrics,account_metrics,validate_book,record_usage,weekly_usage,monthly_usage,pair_return)
 
-MODELS=["Moira","Codex","FinMem","Moira2-K1","Moira2-K3","Moira2-K5"]
+MODELS=["Moira","Codex","FinMem"]
 
 
 def at(hour,minute=30,day="2026-11-02"):
@@ -33,8 +33,8 @@ class AccountingTests(unittest.TestCase):
     def settle(self,when):
         return settle_due(self.book,when,calendar=self.calendar)
 
-    def test_six_accounts_start_at_one_and_are_independent(self):
-        self.assertEqual(len(self.book["accounts"]),6)
+    def test_model_accounts_start_at_one_and_are_independent(self):
+        self.assertEqual(len(self.book["accounts"]),len(MODELS))
         self.assertTrue(all(a=={"equity":1.,"history":[]} for a in self.book["accounts"].values()))
         self.decision();self.quote(10,{"AAA":100,"BBB":100});self.quote(11,{"AAA":110,"BBB":100})
         result=self.settle(at(11)+timedelta(minutes=1))

@@ -62,7 +62,7 @@ class Adapter:
 class BeliefReviewTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name)
-        self.directory=self.root/'staged-review';self.model='moira2-top1';self.gateway=Gateway(self.root)
+        self.directory=self.root/'staged-review';self.model='moira';self.gateway=Gateway(self.root)
         self.cutoff=datetime(2026,11,9,8,tzinfo=NY);self.nodes=C.release_nodes[:5]
         values=[100.,100.,98.,99.,97.]
         self.prices=[{**{t:100. for t in TICKERS},'NVDA':v} for v in values]
@@ -318,7 +318,7 @@ class BeliefReviewTests(unittest.TestCase):
         self.assertEqual(Adapter.starts,[]);self.assertEqual(len(self.gateway.calls),1)
 
     def test_foreign_model_or_duplicate_native_decision_never_edits(self):
-        self.state['model_id']='moira2-top5'
+        self.state['model_id']='foreign-model'
         with self.assertRaises(ValueError):self.run_review()
         self.state['model_id']=self.model
         first=self.observations[0]

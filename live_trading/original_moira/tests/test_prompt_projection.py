@@ -92,20 +92,6 @@ class ProjectionTests(unittest.TestCase):
             future=copy.deepcopy(self.document);future['generated_at']='2099-01-01T00:00:00+00:00';write_private(path,future)
             with self.assertRaises(RuntimeError):native_source.operations_for(budget,observation)
 
-    def test_reflection_view_keeps_exact_bank_id_full_text_and_retrieval_order(self):
-        text='A complete reflection. '+('No sentence is truncated. '*200)
-        first={'unit_id':'action:actual-full-bank-id-1','reflection':text,'provenance':{'private':'audit'},
-            'retrieval':{'score':2.3,'clock':{'private':'clock'}},'actual_return':.01,'news':{'private':'news'}}
-        second={**copy.deepcopy(first),'unit_id':'action:actual-full-bank-id-2'}
-        originals=copy.deepcopy([first,second]);views=p.compact_reflection_hits([first,second])
-        self.assertEqual(views,[{'unit_id':row['unit_id'],'reflection':text} for row in originals])
-        self.assertEqual([first,second],originals)
-        complete='Complete news-free historical display. '+('All finalized outcome reasoning is retained. '*50)
-        self.assertEqual(p.compact_reflection_hit(first,reflection_text=complete),{'unit_id':first['unit_id'],'reflection':complete})
-        self.assertEqual(p.compact_reflection_hits([first,second],reflection_renderer=lambda row:complete)[1]['reflection'],complete)
-        with self.assertRaises(ValueError):p.compact_reflection_hits([first,first])
-        with self.assertRaises(ValueError):p.compact_reflection_hit(first,reflection_text='')
-
     def observation(self):
         return {'round_id':'private-audit-round','timestamp':'2026-11-04T10:30:00-05:00',
             'prices':{t:100.+i for i,t in enumerate(TICKERS)},
@@ -144,11 +130,11 @@ class ProjectionTests(unittest.TestCase):
         self.assertIn('[nested-id]',compact)
         self.assertEqual(p.compact_news_text('A quotation: '+exact),'A quotation: '+exact)
         payload={'active_candidate':{'news_a':[exact],'news_b':[exact]},'current_observation':{'news':{TICKERS[0]:[exact]}},
-            'ranked_counterfactual_reflections':[{'unit_id':'full-memory-id','reflection':exact}], 'reason':exact}
+            'past_3_days_direction_memory':[{'unit_id':'full-memory-id','reflection':exact}], 'reason':exact}
         before=copy.deepcopy(payload);view=p.compact_payload_news(payload)
         self.assertEqual(payload,before);self.assertEqual(view['active_candidate']['news_a'],[compact])
         self.assertEqual(view['current_observation']['news'][TICKERS[0]],[compact])
-        self.assertEqual(view['ranked_counterfactual_reflections'],payload['ranked_counterfactual_reflections'])
+        self.assertEqual(view['past_3_days_direction_memory'],payload['past_3_days_direction_memory'])
         self.assertEqual(view['reason'],exact)
 
     def test_unknown_coverage_and_unformatted_legacy_news_are_not_claimed_complete(self):

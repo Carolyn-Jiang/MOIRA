@@ -114,7 +114,7 @@ class WeeklyDatasetTests(unittest.TestCase):
                         credits.append(feedback.action_id)
                     def checkpoint(self):return copy.deepcopy(checkpoint)
                 return Policy()
-        result=simulate_episode(Adapter(),{'prompt_memory':{'active_prompt':'frozen'}},dataset,Namespace('moira2-top1','training','offline'))
+        result=simulate_episode(Adapter(),{'prompt_memory':{'active_prompt':'frozen'}},dataset,Namespace('moira','training','offline'))
         self.assertEqual(seen[0],('0',()))
         self.assertEqual(seen[1],('1',()))
         self.assertEqual(seen[2],('2',('0',)))

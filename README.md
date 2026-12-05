@@ -1,19 +1,10 @@
 # MOIRA
 
-**Live-testing dashboard:** [MOIRA Live Testing](https://carolyn-jiang.github.io/MOIRA-Live-testing/)
-
 MOIRA combines statistical pair screening, language-model decisions, compact policy memory, and lifecycle monitoring in a sequential pair-trading environment. Open-weight and hosted models use the same simulation engine.
 
 ## Live trading
 
-The [live-testing dashboard](https://carolyn-jiang.github.io/MOIRA-Live-testing/) compares Codex, FinMem, original Moira, and three Moira 2.0 variants. This is a simulated forward test, with no participant portal or real brokerage orders. Its intraday protocol is separate from the paper experiments below.
-
-The code is exported in two directories:
-
-- [Original Moira](live_trading/original_moira/): native pair selection, lifecycle monitoring, direction decisions and the latest **three finalized counterfactual experiences**.
-- [Moira 2.0](live_trading/moira_2_0/): the same decision framework with an independent ranked experience bank for each **Top K = 1, 3, 5** setting.
-
-[Setup, input contracts and source provenance](live_trading/README.md) describe the exported agent and training components. Collection, private dataset publication, the six-model scheduler and atomic deployment remain in the [live-testing repository](https://github.com/Carolyn-Jiang/MOIRA-Live-testing). The exports contain source and synthetic tests; private checkpoints, company summaries, news, actions and credentials are not bundled.
+The [live agent](live_trading/original_moira/) runs a simulated forward test with intraday observations. It selects a pair, monitors its relationship and uses the three most recent finalized counterfactual experiences to choose a direction. The paper experiments below use daily observations. See the [setup guide and input contracts](live_trading/README.md) for the live adapter, offline tests and instructions for supplying your own data and checkpoints.
 
 ### Live execution and pair switches
 
@@ -23,7 +14,7 @@ All times use **America/New_York**, including daylight-saving changes.
 |---|---|
 | Observations and decisions | Trading days at **09:30, 10:30, 11:30, 12:30, 14:30 and 15:30**; there is no 13:30 release. |
 | Entry and exit | Enter at the **next actual node** and exit at the **following actual node**. For example, a 09:30 action enters at 10:30 and exits at 11:30. Overnight, weekend and holiday gaps are retained. |
-| Initial pair | Each Moira version independently selects from five frozen statistical candidates on its first eligible published observation. |
+| Initial pair | MOIRA selects from five frozen statistical candidates on its first eligible published observation. |
 | Existing-pair replacement | A lifecycle **BREAK sets a persistent pending flag**. Reselection occurs only **after a real 15:30 data release**, if BREAK is pending. The replacement must be a different unordered pair; reversing its legs does not qualify. Earlier intraday BREAKs do not immediately change the pair. |
 | Start | **2 November 2026, 09:30**. |
 | Final observation and settlement | Last release: **21 May 2027, 15:30**. Its action enters **24 May, 09:30** and exits **24 May, 10:30**; those two final nodes publish no new observations. |
@@ -34,31 +25,15 @@ No trading or release occurs on **26 November or 25 December 2026**, or **1 Janu
 
 ### Weekly review and retraining
 
-All four Moira versions normally retrain **Monday at 08:00 New York time**. If Monday is a full market holiday, the job moves to **Tuesday at 08:00** of the same week. A normal Tuesday does not retrain.
+MOIRA normally retrains **Monday at 08:00 New York time**. If Monday is a full market holiday, the job moves to **Tuesday at 08:00** of the same week. A normal Tuesday does not retrain.
 
-1. Use only observations published during the **preceding New York Monday–Sunday calendar week**, with immutable delayed entry/exit outcomes that have genuinely exited and become available by the actual 08:00 cutoff. Unresolved outcomes, commonly the last two Friday actions, remain pending and are not assigned zero reward. Initial preparation used the separately authorized cached **19–23 October 2026** dataset.
+1. Use only observations published during the **preceding New York Monday–Sunday calendar week**, with immutable delayed entry/exit outcomes that have genuinely exited and become available by the actual 08:00 cutoff. Unresolved outcomes, commonly the last two Friday actions, remain pending and are not assigned zero reward. Initial preparation used cached data from **19–23 October 2026**.
 2. Before training, review finalized losses and counterfactual-regret cases against existing learned beliefs. A loss alone is not proof that a belief caused it. Proposed belief revisions or deletions require actual decision evidence, the native sanitizer, and isolated old-versus-revised replays on identical observations and prices. The revised replay must strictly improve finite sample Sharpe and change and improve its cited failed cases; otherwise retain the prior beliefs.
-3. Run each version's native trainer for **at most eight cycles per invocation**, with independent training memory. Accept a candidate only for a **strict improvement in finite, nonannualized sample Sharpe**, rather than CR. Undefined Sharpe is not an improvement. Retain native early stopping and rollback.
-4. The production coordinator installs learned updates only after **all four versions** validate. It preserves accepted live actions, active pairs, pending positions and live direction/experience banks. Historical training returns do not enter live performance.
+3. Run the native trainer for **at most eight cycles per invocation**, with independent training memory. Accept a candidate only for a **strict improvement in finite, nonannualized sample Sharpe**, rather than CR. Undefined Sharpe is not an improvement. Retain native early stopping and rollback.
+4. The production coordinator validates trained updates before installing them. It preserves accepted live actions, active pairs, pending positions and live direction/experience banks. Historical training returns do not enter live performance.
 5. After training, summarize eligible cached news from the preceding week into dated company operating context and replace the older context for **all models**. Source cutoffs and real generation times are retained. After pair selection, direction and relationship-monitoring prompts contain operating context only for that pair's two companies; a reselection may examine the candidate universe.
 
 FinMem uses a different maintenance rule: it keeps its pair within the current weekly epoch and performs its own pair-selection task **Friday at 16:00**, using available current-week performance and memory. This is not Moira's switch rule. Existing pending actions continue to receive feedback in their original epoch.
-
-### What Moira 2.0 adds
-
-Each memory unit is one completed action's **whole counterfactual experience**, with actual and LS/SL/F outcomes. K is the maximum number of such experiences retrieved for one direction decision: **K=1 retrieves one, K=3 retrieves three, and K=5 retrieves five**, or fewer when insufficient eligible memory exists. K is not the number of stocks, news articles, memory layers or repeated model votes. The three settings have independent pair selections, checkpoints, live banks and feedback.
-
-Eligible experiences are ordered by the equally weighted score **S = R + V + I**, with **each component normalized to [0,1]**:
-
-- **Recency:** `R = exp(-H / 409.5)`. H counts actual NYSE regular-session **trading hours since the experience exited**, excluding nights, weekends and holidays and respecting 13:00 early closes. The scale is one trading quarter, `63 × 6.5 = 409.5` hours. It is an exponential e-folding scale, not a hard expiry or half-life.
-- **Relevance:** `V = (clip(cosine_similarity, -1, 1) + 1) / 2`, using the current query and stored experience embeddings.
-- **Importance:** initialize at `I=0.5`; after verified attribution, apply `I_next = (1-eta) × I + eta × target`. Helpful memory uses `(target=1, eta=0.02)`, harmful memory `(0, 0.04)`, and neutral memory `(0.5, 0.01)`.
-
-Importance updates apply only to memories **actually cited by the accepted direction decision**. A genuine leave-one-memory-out (**LOO**) call removes exactly that cited unit from the frozen original request. Its chosen action is evaluated on the same immutable prices: a better result without the memory is harmful; a worse result is helpful; an equal result is neutral. Required comparisons and their evidence must complete before the idempotent feedback update. Failure remains pending rather than inventing attribution. These perturbations provide attribution evidence, not proof of causality.
-
-Every finalized trading step creates **one news-free, reusable counterfactual reflection**; individual LOO calls do not create extra experience units. Prompts carry complete reflection text and necessary references, while full source IDs, ranking metadata and original audits stay local. Source-time and availability checks exclude future outcomes. Historical units and embeddings are retained without rewriting their original records.
-
-The dashboard separates **Training**, **Trading** (accepted directions plus actual 15:30 reselections), relationship monitoring, LOO attribution and other calls. Every recorded category contributes to Total; cached input is already included in input. Missing provider usage remains unknown or a measured lower bound. Shared news processing is listed separately.
 
 ---
 

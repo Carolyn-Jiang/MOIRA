@@ -1,7 +1,5 @@
 {
   "schema": "moira.live-trading-source-export/1",
-  "source_repository": "https://github.com/Carolyn-Jiang/MOIRA-Live-testing",
-  "source_commit": "564384b69607653d823c5d0a3d536b435b9d0c37",
   "variant": "original_moira",
   "native_framework_commit": "c856a3cf5102284d8e84cffdc72d527356b1e9be",
   "files": {
@@ -15,7 +13,7 @@
     },
     "live_testing/belief_review.py": {
       "source_path": "live_testing/belief_review.py",
-      "sha256": "08442274737f2a74f8c198f7b79814770bc76777daaffbaab55f8434274220c4"
+      "sha256": "0a0c951e832fcb20e0e1b2b5b437c32c90ba5662dc1b10528a690b857a84dd34"
     },
     "live_testing/budget.py": {
       "source_path": "live_testing/budget.py",
@@ -31,27 +29,27 @@
     },
     "live_testing/memory.py": {
       "source_path": "live_testing/memory.py",
-      "sha256": "fc63684e606dec8f12f80cf39bb5c468eeecc213009546e5e596328d53ffb959"
+      "sha256": "7c76b0a5bae0d6ed17741e2c1a03c414e9f465cb390f7fead5c27efcf3aa1de1"
     },
     "live_testing/moira_native.py": {
       "source_path": "live_testing/moira_native.py",
-      "sha256": "5626c0607205fb08d77100c2ad069edb84ec4565389b19d40595f10dcd71efd6"
+      "sha256": "dde2e6853343e90752ae0a2525d23131a0f20ff07572c913d4908398bde34926"
     },
     "live_testing/native_source.py": {
       "source_path": "live_testing/native_source.py",
-      "sha256": "9b136c6216edb489e6c8a7df5237e73adbe24562695345d1dafb6824f7ea5f7b"
+      "sha256": "f35bbe33eaf8f4291a50c4e838a5f96faad6269885ab59ba34903e700f6a68a7"
     },
     "live_testing/pair_lifecycle.py": {
       "source_path": "live_testing/pair_lifecycle.py",
-      "sha256": "600e26602b960e7ad15e59c71fb7ec0335a035e9f0dfb2175585d010d5a5562a"
+      "sha256": "ca1b3f145a6e3674b623c4dbdc55298cc901b092a99702e2668aa3a9802dc1b7"
     },
     "live_testing/prompt_inputs.py": {
       "source_path": "live_testing/prompt_inputs.py",
-      "sha256": "6cb6c53c6d61016c85556c2bcb85fb1e6d142665ea539b5026a6f5216b3a06bf"
+      "sha256": "1edd82e0666702edc160fdf1ee57957353b9197d850a5a410195fee120550db8"
     },
     "live_testing/prompt_projection.py": {
       "source_path": "live_testing/prompt_projection.py",
-      "sha256": "95d26be657781c474c43723ad775529ab0dbcd59de340101055c6b7dc41d887a"
+      "sha256": "9338ee5f304c4a18a2b85a6da9bdb8c9abeb3a04115bb9ea0d3bd8accd0339d5"
     },
     "live_testing/reflection_projection.py": {
       "source_path": "live_testing/reflection_projection.py",
@@ -59,7 +57,7 @@
     },
     "live_testing/registry.py": {
       "source_path": "live_testing/registry.py",
-      "sha256": "a20adba1a93bf5a54aca758aa5b6be80d0f76b80adb988be0f869a2d7c1f7b1f"
+      "sha256": "f1578d292177e4a3bcd29f727cd052f7d474b201da50ca432933e9d93b30a051"
     },
     "live_testing/storage.py": {
       "source_path": "live_testing/storage.py",
@@ -75,7 +73,7 @@
     },
     "native-framework.lock.json": {
       "source_path": "native-framework.lock.json",
-      "sha256": "3847227abd511d7642891f1f550777a2ca4bdf3aba1829135f117f0fcf444472"
+      "sha256": "7f990157facd3399ddaec130c547a924fa5a1fca7f414c62e17dde3d89be5002"
     }
   },
   "export_adapters": [
@@ -87,9 +85,9 @@
   "private_runtime_artifacts_included": false,
   "test_adaptations": "Relative package imports and mock targets; agent-level lifecycle subset excludes the external deployment controller; synthetic historical dataset validator extracted for tests only.",
   "adapters_sha256": {
-    "api.py": "c3d811bc19eefef5d7948e2b0502c4292e44cd44aa2c7b394a254d4756200b2d",
+    "api.py": "c8d7eff87ba3e67bbe8f0916568df2a1511906cde2d8705872bc91c2a96486eb",
     "transport.py": "5863ea17e1175b92abb2b265418445f9602c90c48892a4212b731d19bbaef0af",
-    "check.py": "53636d11711057d5dea5fa1787521ce030f7e1ce17510115f3261151cbd823f6",
-    "prepare_native.py": "57d62d819ec18be615b9ed91fb78205b30bfb847d6fedb1d502f09636fd3db10"
+    "check.py": "c50fc914041fa93d3b4c2a37af8a8261c55f3ab7fc3aff1071edf6b421360a46",
+    "prepare_native.py": "7f659487d0eaca7d417f78942e1a979f754cba4cacee0ca4c7d74f12176de0eb"
   }
 }

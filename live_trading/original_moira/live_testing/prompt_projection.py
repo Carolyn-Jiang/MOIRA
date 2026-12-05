@@ -1,6 +1,6 @@
 """Pure, bounded prompt views of complete private company/memory evidence.
 
-The original documents, source identifiers, retrieval ranks and feedback stay
+The original documents, source identifiers and feedback stay
 outside these views. Short references are deterministic and locally reversible
 through the separately returned reference maps; they carry no extra evidence.
 """
@@ -117,33 +117,6 @@ def compact_company_context(document, *, tickers=None):
 def company_reference_map(document, *, tickers=None):
     """Private-only short->original mapping for references present in the view."""
     return _company_projection(document, tickers)[1]
-
-
-def _hit(hit):
-    value = hit.to_prompt() if callable(getattr(hit, 'to_prompt', None)) else hit
-    if not isinstance(value, Mapping): raise ValueError('An actual retrieved memory unit is required')
-    _text(value.get('unit_id'), 'Memory identifier')
-    return value
-
-
-def compact_reflection_hit(hit, *, reflection_text=None):
-    """Keep the bank ID and whole reflection, without rank/audit/source payloads.
-
-    The caller may supply its complete news-free historical display rendering.
-    This projection never abbreviates text or changes the actual bank identity.
-    """
-    value = _hit(hit)
-    text = value.get('reflection') if reflection_text is None else reflection_text
-    return {'unit_id': value['unit_id'], 'reflection': _text(text, 'Complete reflection')}
-
-
-def compact_reflection_hits(hits, *, reflection_renderer=None):
-    """Preserve accepted retrieval order and optional pure display rendering."""
-    values = [_hit(hit) for hit in hits]
-    if len({row['unit_id'] for row in values}) != len(values):
-        raise ValueError('A ranked prompt cannot repeat one memory unit')
-    return [compact_reflection_hit(row, reflection_text=reflection_renderer(row) if reflection_renderer else None)
-        for row in values]
 
 
 _PUBLISHED = re.compile(r'\APublished (?P<at>\d{4}-\d{2}-\d{2}T[0-9:.]+(?:Z|[+-]\d{2}:\d{2})) '

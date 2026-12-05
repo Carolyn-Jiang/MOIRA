@@ -27,14 +27,14 @@ class PromptInputTests(unittest.TestCase):
 
     def test_pair_only_wire_and_complete_private_sources_preserved(self):
         pair = list(TICKERS[:2]); payload = {'active_pair':pair, 'memory_policy':{'audit_clock':'private'},
-            'ranked_counterfactual_reflections':[{'unit_id':'actual-unit-id', 'reflection':'Complete experiential lesson.'}]}
+            'past_3_days_direction_memory':[{'unit_id':'actual-unit-id', 'reflection':'Complete experiential lesson.'}]}
         before = copy.deepcopy((self.context, self.observation, payload))
         result = project_payload(payload, self.observation, gateway=self.gateway, directory=self.root/'model', task_type='daily_direction')
         self.assertEqual(set(result['company_operations_context']['companies']), set(pair))
         self.assertEqual(set(result['current_observation']['news']), set(pair))
         self.assertEqual(set(result['current_observation']['prices']), set(pair))
         self.assertNotIn(self.identity, json.dumps(result)); self.assertNotIn('memory_policy', result)
-        self.assertEqual(result['ranked_counterfactual_reflections'], payload['ranked_counterfactual_reflections'])
+        self.assertEqual(result['past_3_days_direction_memory'], payload['past_3_days_direction_memory'])
         self.assertEqual((self.context, self.observation, payload), before)
         sources = list((self.root/'model/prompt-source-projections').glob('*.json'))
         self.assertEqual(len(sources), 1)

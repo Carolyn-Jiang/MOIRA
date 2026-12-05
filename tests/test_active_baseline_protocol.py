@@ -73,3 +73,8 @@ class TestActiveBaselineProtocol(unittest.TestCase):
         self.assertEqual(config["chat_config"]["chat_model"], "gpt-4.1-mini")
         self.assertEqual(config["env_config"]["test_end_time"], "2025-06-02")
         self.assertEqual(config["meta_config"]["decision_end_time"], "2025-05-30")
+        self.assertEqual(config["path_base"], "config")
+        self.assertEqual(config["env_config"]["env_data_path"], {"A__B": "pair_data.json"})
+        self.assertEqual(config["agent_config"]["memory_db_config"]["memory_db_endpoint"], "local:qdrant")
+        other_location = make_config(spec, ("A", "B"), "another/workspace", 3301)
+        self.assertEqual(config, other_location)
