@@ -22,8 +22,3 @@ outputs/
 *.parquet
 *.part
 data/herculean/
-
-# Local native checkouts and private artifacts for the live-agent exports
-live_trading/*/frameworks/
-live_trading/*/.runtime/
-live_trading/*/private/
