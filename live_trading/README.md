@@ -1,6 +1,6 @@
 # MOIRA live-trading source
 
-The [live agent](original_moira/) uses the three most recent finalized counterfactual experiences to guide its direction decisions at intraday releases. The [live protocol](../README.md#live-trading) describes the execution schedule, pair reviews and weekly training. This directory provides the agent, training and belief-review code, an inference gateway and offline tests. The caller supplies market observations, local runtime storage and a ready checkpoint.
+The [live agent](original_moira/) uses the three most recent finalized counterfactual experiences to guide its direction decisions at intraday releases. The [trading calendar](original_moira/live_testing/calendar.py) defines the execution schedule and weekly review times. This directory provides the agent, training and belief-review code, an inference gateway and offline tests. The caller supplies market observations, local runtime storage and a ready checkpoint.
 
 ## Installation and offline checks
 

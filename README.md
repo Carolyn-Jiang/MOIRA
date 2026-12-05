@@ -2,43 +2,6 @@
 
 MOIRA combines statistical pair screening, language-model decisions, compact policy memory, and lifecycle monitoring in a sequential pair-trading environment. Open-weight and hosted models use the same simulation engine.
 
-## Live trading
-
-The [live agent](live_trading/original_moira/) runs a simulated forward test with intraday observations. It selects a pair, monitors its relationship and uses the three most recent finalized counterfactual experiences to choose a direction. The paper experiments below use daily observations. See the [setup guide and input contracts](live_trading/README.md) for the live adapter, offline tests and instructions for supplying your own data and checkpoints.
-
-### Live execution and pair switches
-
-All times use **America/New_York**, including daylight-saving changes.
-
-| Event | Live-testing rule |
-|---|---|
-| Observations and decisions | Trading days at **09:30, 10:30, 11:30, 12:30, 14:30 and 15:30**; there is no 13:30 release. |
-| Entry and exit | Enter at the **next actual node** and exit at the **following actual node**. For example, a 09:30 action enters at 10:30 and exits at 11:30. Overnight, weekend and holiday gaps are retained. |
-| Initial pair | MOIRA selects from five frozen statistical candidates on its first eligible published observation. |
-| Existing-pair replacement | A lifecycle **BREAK sets a persistent pending flag**. Reselection occurs only **after a real 15:30 data release**, if BREAK is pending. The replacement must be a different unordered pair; reversing its legs does not qualify. Earlier intraday BREAKs do not immediately change the pair. |
-| Start | **2 November 2026, 09:30**. |
-| Final observation and settlement | Last release: **21 May 2027, 15:30**. Its action enters **24 May, 09:30** and exits **24 May, 10:30**; those two final nodes publish no new observations. |
-
-Each action uses equally weighted long and short legs, or Flat. Prices at a shared execution boundary are frozen once and reused. Missing genuine decisions, prices or feedback remain pending; service failures are not converted into zero-return actions. Live CR compounds from equity 1. Live Sharpe uses completed step returns, risk-free rate 0 and sample SD (`ddof=1`), without annualization; live MDD is a nonnegative loss from the running equity peak.
-
-No trading or release occurs on **26 November or 25 December 2026**, or **1 January, 18 January, 15 February or 26 March 2027**. On **27 November and 24 December 2026**, the 13:00 early close removes the 14:30 and 15:30 slots; no artificial 13:00 execution or replacement is inserted. The checked calendar has 830 observations and 832 execution/valuation boundaries. Raw news is also cached Sunday at 09:30 and on 26 December 2026 at 09:30; these cache jobs do not trade or call a summary model. Each release includes eligible news since the previous published release; each article receives its own 10–50-token English summary.
-
-### Weekly review and retraining
-
-MOIRA normally retrains **Monday at 08:00 New York time**. If Monday is a full market holiday, the job moves to **Tuesday at 08:00** of the same week. A normal Tuesday does not retrain.
-
-1. Use only observations published during the **preceding New York Monday–Sunday calendar week**, with immutable delayed entry/exit outcomes that have genuinely exited and become available by the actual 08:00 cutoff. Unresolved outcomes, commonly the last two Friday actions, remain pending and are not assigned zero reward. Initial preparation used cached data from **19–23 October 2026**.
-2. Before training, review finalized losses and counterfactual-regret cases against existing learned beliefs. A loss alone is not proof that a belief caused it. Proposed belief revisions or deletions require actual decision evidence, the native sanitizer, and isolated old-versus-revised replays on identical observations and prices. The revised replay must strictly improve finite sample Sharpe and change and improve its cited failed cases; otherwise retain the prior beliefs.
-3. Run the native trainer for **at most eight cycles per invocation**, with independent training memory. Accept a candidate only for a **strict improvement in finite, nonannualized sample Sharpe**, rather than CR. Undefined Sharpe is not an improvement. Retain native early stopping and rollback.
-4. The production coordinator validates trained updates before installing them. It preserves accepted live actions, active pairs, pending positions and live direction/experience banks. Historical training returns do not enter live performance.
-5. After training, summarize eligible cached news from the preceding week into dated company operating context and replace the older context for **all models**. Source cutoffs and real generation times are retained. After pair selection, direction and relationship-monitoring prompts contain operating context only for that pair's two companies; a reselection may examine the candidate universe.
-
-FinMem uses a different maintenance rule: it keeps its pair within the current weekly epoch and performs its own pair-selection task **Friday at 16:00**, using available current-week performance and memory. This is not Moira's switch rule. Existing pending actions continue to receive feedback in their original epoch.
-
----
-
-The remaining sections describe the **paper experiments**. Their daily sampling, 23-session validation boundaries and reported paper metrics do not replace the live protocol above.
-
 ## Paper experiment framework
 
 1. **Pair selection:** screen prices from the ten calendar years strictly before each selection date, then select a candidate using statistics, news and company context.
